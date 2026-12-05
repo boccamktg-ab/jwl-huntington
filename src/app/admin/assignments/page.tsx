@@ -40,12 +40,26 @@ export default async function AssignmentsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-gray-900">Assignments</h1>
-        <Link
-          href="/admin/assignments/new"
-          className="bg-blue-600 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-blue-700"
-        >
-          + New Assignment
-        </Link>
+        <div className="flex items-center gap-2">
+          <a
+            href="/api/admin/schools/export?format=xlsx"
+            className="text-sm font-medium px-3 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700"
+          >
+            ↓ Schools &amp; Contacts (Excel)
+          </a>
+          <a
+            href="/api/admin/schools/export?format=csv"
+            className="text-sm font-medium px-3 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700"
+          >
+            ↓ CSV
+          </a>
+          <Link
+            href="/admin/assignments/new"
+            className="bg-blue-600 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-blue-700"
+          >
+            + New Assignment
+          </Link>
+        </div>
       </div>
 
       {unassignedCount > 0 && (
