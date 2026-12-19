@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { requireAdminFromRequest } from '@/lib/admin'
+import { logGrantActivity } from '@/lib/grant-activity'
 
 function db() {
   return createClient(
@@ -11,7 +12,8 @@ function db() {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!await requireAdminFromRequest(request)) {
+  const actor = await requireAdminFromRequest(request)
+  if (!actor) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
   }
 
@@ -20,6 +22,8 @@ export async function DELETE(request: NextRequest) {
 
   const { error } = await db().from('grant_applications').delete().eq('id', applicationId)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  await logGrantActivity({ applicationId, actor, action: 'Deleted application' })
 
   return NextResponse.json({ ok: true })
 }

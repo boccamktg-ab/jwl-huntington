@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { requireGrantsReviewerFromRequest } from '@/lib/admin'
 import { sendEmail, emailGrantMemberVote } from '@/lib/email'
+import { logGrantActivity } from '@/lib/grant-activity'
 
 const BASE = 'https://portal.jwlhuntington.org'
 
@@ -14,7 +15,8 @@ function db() {
 }
 
 export async function POST(request: NextRequest) {
-  if (!await requireGrantsReviewerFromRequest(request)) {
+  const actor = await requireGrantsReviewerFromRequest(request)
+  if (!actor) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
   }
 
@@ -94,6 +96,13 @@ export async function POST(request: NextRequest) {
     await sendEmail({ to: m.email, subject: payload.subject, html: payload.html })
     sent++
   }
+
+  await logGrantActivity({
+    applicationId: application_id,
+    actor,
+    action: 'Opened member vote',
+    detail: `emailed ${sent} member${sent === 1 ? '' : 's'}`,
+  })
 
   return NextResponse.json({ ok: true, sent })
 }

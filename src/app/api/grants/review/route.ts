@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as adminSupabase } from '@supabase/supabase-js'
 import { sendEmail, emailSocialWorkerGrantStatusUpdate, emailGrantDecisionAnnouncement } from '@/lib/email'
+import { logGrantActivity } from '@/lib/grant-activity'
 
 function db() {
   return adminSupabase(
@@ -85,6 +86,26 @@ export async function PATCH(request: NextRequest) {
     console.error(error)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
+
+  const actionLabels: Record<string, string> = {
+    under_review: 'Marked under review',
+    needs_more_info: 'Requested more info',
+    approve: 'Approved',
+    unapprove: 'Unapproved',
+    deny: 'Denied',
+    undeny: 'Reversed denial',
+    paid_closed: 'Marked paid / closed',
+  }
+  const detailParts: string[] = []
+  if (action === 'approve') detailParts.push(`$${approved_amount}`)
+  if (action === 'deny') detailParts.push(denial_reason.trim())
+  if (member_message?.trim() && ['approve', 'deny'].includes(action)) detailParts.push('announcement sent to members')
+  await logGrantActivity({
+    applicationId: application_id,
+    actor: auth.user,
+    action: actionLabels[action],
+    detail: detailParts.join(' · ') || null,
+  })
 
   // Notify social worker of meaningful status changes
   const notifyStatuses = ['approved', 'denied', 'needs_more_info', 'paid_closed']

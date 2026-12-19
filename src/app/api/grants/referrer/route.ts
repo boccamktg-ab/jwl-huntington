@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { requireGrantsReviewerFromRequest } from '@/lib/admin'
 import { sendEmail, emailGrantsPortalInvite } from '@/lib/email'
+import { logGrantActivity } from '@/lib/grant-activity'
 
 function db() {
   return createClient(
@@ -42,6 +43,12 @@ export async function PATCH(request: NextRequest) {
     .eq('id', application_id)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  await logGrantActivity({
+    applicationId: application_id,
+    actor,
+    action: 'Updated referrer / assigned social worker',
+    detail: [admin_referrer_name, admin_referrer_email].filter(Boolean).join(' · ') || null,
+  })
   return NextResponse.json({ ok: true })
 }
 
@@ -79,6 +86,12 @@ export async function POST(request: NextRequest) {
 
   const { success, error } = await sendEmail({ to: app.admin_referrer_email, subject, html })
   if (!success) return NextResponse.json({ error: error ?? 'Failed to send invite' }, { status: 500 })
+  await logGrantActivity({
+    applicationId: application_id,
+    actor,
+    action: 'Sent portal invite to referrer',
+    detail: app.admin_referrer_email,
+  })
 
   return NextResponse.json({ ok: true })
 }

@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createClient as adminSupabase } from '@supabase/supabase-js'
 import { isSuperAdminEmail } from '@/lib/admin'
 import { sendEmail, getGrantsReviewerEmails, emailAdminGrantActivity } from '@/lib/email'
+import { logGrantActivity } from '@/lib/grant-activity'
 
 function db() {
   return adminSupabase(
@@ -112,6 +113,13 @@ export async function POST(req: NextRequest) {
       console.error(docError)
       return NextResponse.json({ error: 'Failed to save document records' }, { status: 500 })
     }
+
+    await logGrantActivity({
+      applicationId,
+      actor: user,
+      action: 'Uploaded documents',
+      detail: uploaded.map(u => u.file_name).join(', '),
+    })
 
     if (!isAdminUser) {
       const reviewerEmails = await getGrantsReviewerEmails()

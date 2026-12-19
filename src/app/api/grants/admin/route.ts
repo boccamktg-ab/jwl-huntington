@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { requireGrantsReviewerFromRequest } from '@/lib/admin'
 import { sendEmail, getGrantsReviewerEmails, emailAdminNewGrant } from '@/lib/email'
+import { logGrantActivity } from '@/lib/grant-activity'
 
 function db() {
   return createClient(
@@ -93,6 +94,13 @@ export async function POST(request: NextRequest) {
     })
   }
 
+  await logGrantActivity({
+    applicationId: app.id,
+    actor,
+    action: 'Created application',
+    detail: `${intake_type.replace('_', ' ')} · ${grant_type.replace('_', ' ')}`,
+  })
+
   return NextResponse.json({ id: app.id })
 }
 
@@ -111,5 +119,10 @@ export async function PATCH(request: NextRequest) {
     .eq('id', application_id)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  await logGrantActivity({
+    applicationId: application_id,
+    actor,
+    action: assigned_sw_id ? 'Assigned social worker' : 'Unassigned social worker',
+  })
   return NextResponse.json({ ok: true })
 }

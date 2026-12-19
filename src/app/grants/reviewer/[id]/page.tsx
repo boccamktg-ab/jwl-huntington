@@ -156,6 +156,13 @@ export default async function ReviewerApplicationPage({ params }: { params: Prom
     .eq('application_id', id)
     .order('created_at', { ascending: true })
 
+  const { data: activity } = await db()
+    .from('grant_activity')
+    .select('id, actor_name, actor_role, action, detail, created_at')
+    .eq('application_id', id)
+    .order('created_at', { ascending: false })
+    .limit(200)
+
   const authorIds = Array.from(new Set((messages ?? []).map((m: any) => m.author_id as string)))
   const authors: Record<string, { name: string; role: string }> = {}
   if (authorIds.length > 0) {
@@ -320,6 +327,30 @@ export default async function ReviewerApplicationPage({ params }: { params: Prom
         authors={authors}
         canMessage={!['denied', 'paid_closed'].includes(app.status)}
       />
+
+      {/* Activity log */}
+      <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-3">
+        <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Activity</h2>
+        {!activity?.length ? (
+          <p className="text-sm text-gray-400">No activity recorded yet. Actions are logged from now on.</p>
+        ) : (
+          <ul className="divide-y divide-gray-100">
+            {activity.map(a => (
+              <li key={a.id} className="py-2.5 text-sm">
+                <p className="text-gray-900">
+                  <span className="font-medium">{a.actor_name}</span>
+                  <span className="text-gray-400"> ({a.actor_role})</span>
+                  {' · '}{a.action}
+                </p>
+                {a.detail && <p className="text-xs text-gray-500 mt-0.5 break-words">{a.detail}</p>}
+                <p className="text-xs text-gray-400 mt-0.5">
+                  {new Date(a.created_at).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   )
 }

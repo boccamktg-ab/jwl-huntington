@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { requireGrantsReviewerFromRequest } from '@/lib/admin'
+import { logGrantActivity } from '@/lib/grant-activity'
 
 function db() {
   return createClient(
@@ -63,6 +64,12 @@ export async function POST(request: NextRequest) {
     console.error(appError)
     return NextResponse.json({ error: 'Failed to update application' }, { status: 500 })
   }
+
+  await logGrantActivity({
+    applicationId: application_id,
+    actor,
+    action: submit && isNeedsTranscription ? 'Transcribed and submitted for review' : 'Edited application details',
+  })
 
   return NextResponse.json({ ok: true })
 }

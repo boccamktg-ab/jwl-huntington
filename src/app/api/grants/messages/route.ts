@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as adminSupabase } from '@supabase/supabase-js'
 import { sendEmail, getGrantsReviewerEmails, emailAdminGrantActivity } from '@/lib/email'
+import { logGrantActivity } from '@/lib/grant-activity'
 
 function db() {
   return adminSupabase(
@@ -80,6 +81,13 @@ export async function POST(req: NextRequest) {
       console.error('Insert error:', error)
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
+
+    await logGrantActivity({
+      applicationId: application_id,
+      actor: user,
+      action: file && file.size > 0 ? 'Sent a message with attachment' : 'Sent a message',
+      detail: body.trim().slice(0, 200) || file?.name || null,
+    })
 
     const reviewerEmails = await getGrantsReviewerEmails()
     if (reviewerEmails.length > 0) {

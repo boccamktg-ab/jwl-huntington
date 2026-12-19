@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { sendEmail, getGrantsReviewerEmails, emailAdminNewGrant } from '@/lib/email'
+import { logGrantActivity } from '@/lib/grant-activity'
 
 export async function POST(req: NextRequest) {
   try {
@@ -69,6 +70,12 @@ export async function POST(req: NextRequest) {
         await service.from('grant_household_members').insert(rows)
       }
     }
+
+    await logGrantActivity({
+      applicationId: app.id,
+      actor: user,
+      action: status === 'submitted' ? 'Submitted application' : 'Saved draft application',
+    })
 
     if (status === 'submitted') {
       const reviewerEmails = await getGrantsReviewerEmails()

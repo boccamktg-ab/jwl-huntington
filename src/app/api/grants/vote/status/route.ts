@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { requireGrantsReviewerFromRequest } from '@/lib/admin'
 import { sendEmail, emailGrantMemberVote } from '@/lib/email'
+import { logGrantActivity } from '@/lib/grant-activity'
 
 const BASE = 'https://portal.jwlhuntington.org'
 
@@ -47,7 +48,8 @@ export async function GET(request: NextRequest) {
 
 // PATCH — close, pause, or resume a vote
 export async function PATCH(request: NextRequest) {
-  if (!await requireGrantsReviewerFromRequest(request)) {
+  const actor = await requireGrantsReviewerFromRequest(request)
+  if (!actor) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
   }
 
@@ -88,6 +90,12 @@ export async function PATCH(request: NextRequest) {
       await sendEmail({ to: member.email, subject: payload.subject, html: payload.html })
       sent++
     }
+    await logGrantActivity({
+      applicationId: application_id,
+      actor,
+      action: 'Updated vote message and resent to members',
+      detail: `emailed ${sent} member${sent === 1 ? '' : 's'}`,
+    })
     return NextResponse.json({ ok: true, sent })
   }
 
@@ -97,6 +105,12 @@ export async function PATCH(request: NextRequest) {
     .from('grant_applications')
     .update({ vote_status: newStatus })
     .eq('id', application_id)
+
+  await logGrantActivity({
+    applicationId: application_id,
+    actor,
+    action: action === 'close' ? 'Closed member vote' : 'Resumed member vote',
+  })
 
   if (action === 'resume') {
     // No emails — use "Update & Resend" to notify members of new information
