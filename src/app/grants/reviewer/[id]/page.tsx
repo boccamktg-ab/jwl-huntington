@@ -156,6 +156,22 @@ export default async function ReviewerApplicationPage({ params }: { params: Prom
     .eq('application_id', id)
     .order('created_at', { ascending: true })
 
+  const authorIds = Array.from(new Set((messages ?? []).map((m: any) => m.author_id as string)))
+  const authors: Record<string, { name: string; role: string }> = {}
+  if (authorIds.length > 0) {
+    const [{ data: swAuthors }, { data: memberAuthors }] = await Promise.all([
+      db().from('social_workers').select('auth_id, name').in('auth_id', authorIds),
+      db().from('jwl_members').select('auth_id, name').in('auth_id', authorIds),
+    ])
+    for (const s of swAuthors ?? []) authors[s.auth_id] = { name: s.name, role: 'Referrer' }
+    for (const m of memberAuthors ?? []) authors[m.auth_id] = { name: m.name, role: 'JWL' }
+    for (const authorId of authorIds) {
+      if (authors[authorId]) continue
+      const { data } = await db().auth.admin.getUserById(authorId)
+      authors[authorId] = { name: data?.user?.email ?? 'Unknown user', role: 'JWL admin' }
+    }
+  }
+
   return (
     <div className="max-w-3xl mx-auto space-y-6">
 
@@ -301,6 +317,7 @@ export default async function ReviewerApplicationPage({ params }: { params: Prom
         applicationId={id}
         messages={(messages ?? []) as any}
         currentUserId={user.id}
+        authors={authors}
         canMessage={!['denied', 'paid_closed'].includes(app.status)}
       />
     </div>

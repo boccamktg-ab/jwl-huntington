@@ -16,10 +16,11 @@ type Props = {
   applicationId: string
   messages: Message[]
   currentUserId: string
+  authors: Record<string, { name: string; role: string }>
   canMessage: boolean
 }
 
-export default function ReviewerMessageThread({ applicationId, messages, currentUserId, canMessage }: Props) {
+export default function ReviewerMessageThread({ applicationId, messages, currentUserId, authors, canMessage }: Props) {
   const router = useRouter()
   const [body, setBody] = useState('')
   const [sending, setSending] = useState(false)
@@ -88,7 +89,7 @@ export default function ReviewerMessageThread({ applicationId, messages, current
                 )}
               </div>
               <span className="text-xs text-gray-400">
-                {isMe ? 'You (JWL)' : 'Referrer'} · {new Date(msg.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                {isMe ? 'You · ' : ''}{authors[msg.author_id] ? `${authors[msg.author_id].name} (${authors[msg.author_id].role})` : 'Unknown sender'} · {new Date(msg.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
               </span>
             </div>
           )
